@@ -1,0 +1,52 @@
+// protos/grades.proto
+syntax = "proto3";
+
+package grades;
+
+service GradesService {
+  // CORRECTED: This RPC gets grades for a single student.
+  rpc GetStudentGrades(GetStudentGradesRequest) returns (GetStudentGradesResponse);
+
+  // NEW: This RPC allows a faculty member to update multiple grades at once.
+  rpc UpdateGrades(UpdateGradesRequest) returns (UpdateGradesResponse);
+}
+
+// --- Messages for GetStudentGrades ---
+
+message GetStudentGradesRequest {
+  string studentId = 1;
+}
+
+message CourseInfo {
+  string courseId = 1;
+  string courseCode = 2;
+  string courseName = 3;
+}
+
+message Grade {
+  string enrollmentId = 1;
+  string grade = 2;
+  CourseInfo course = 3;
+}
+
+message GetStudentGradesResponse {
+  repeated Grade grades = 1;
+}
+
+// --- Messages for UpdateGrades ---
+
+// Defines a single grade update operation.
+message GradeUpdate {
+  string enrollment_id = 1; // Matches the key from your frontend code.
+  string grade = 2;
+}
+
+// The request containing a list of updates.
+message UpdateGradesRequest {
+  repeated GradeUpdate updates = 1;
+}
+
+// A simple success response.
+message UpdateGradesResponse {
+  bool success = 1;
+}

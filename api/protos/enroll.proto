@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package enroll;
+
+service EnrollService {
+  rpc EnrollStudent(EnrollStudentRequest) returns (EnrollStudentResponse);
+
+  rpc GetEnrollments(GetEnrollmentsRequest) returns (GetEnrollmentsResponse);
+}
+
+
+message EnrollStudentRequest {
+  string student_id = 1; // The ID of the student
+  string course_id = 2;  // The ID of the course to enroll in
+}
+
+message Enrollment {
+  string id = 1;
+  string student_id = 2;
+  string course_id = 3;
+  string enrolled_at = 4; // ISO 8601 timestamp
+}
+
+message EnrollStudentResponse {
+  Enrollment enrollment = 1;
+}
+
+
+
+message GetEnrollmentsRequest {
+  string student_id = 1; // The ID of the student
+}
+
+message EnrolledCourse {
+    string id = 1;
+    string code = 2;
+    string title = 3;
+}
+
+message GetEnrollmentsResponse {
+  // The gateway code accesses this field as `response.courses`.
+  repeated EnrolledCourse courses = 1;
+}

@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+
+  --color-ink: #010101;
+  --color-ink-05: #0101010d;
+  --color-surface: #f5ece5;
+  --color-muted: #b0aca2;
+  --color-muted-60: #b0aca299;
+  --color-muted-40: #b0aca266;
+
+  --color-primary: #45523e;
+  --color-primary-dark: #2f392a;
+  --color-primary-80: #45523ecc;
+  --color-primary-70: #45523eb3;
+  --color-primary-60: #45523e99;
+  --color-primary-40: #45523e66;
+  --color-primary-30: #45523e4d;
+  --color-primary-20: #45523e33;
+  --color-primary-15: #45523e26;
+  --color-primary-10: #45523e1a;
+  --color-primary-05: #45523e0d;
+
+  --color-accent: #ad5d50;
+  --color-accent-dark: #8e4d43;
+  --color-accent-60: #ad5d5099;
+
+  --color-contrast: #ffffff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}

@@ -1,0 +1,52 @@
+Summary of Recent Changes — GitHub OAuth + Protected Dashboard
+
+Overview:
+- Implemented GitHub OAuth sign-in for the Next.js `view` node using NextAuth.
+- Added a protected client-side dashboard at `/dashboard` and wired navigation and sign-out.
+
+Files Added
+- `view/app/api/auth/[...nextauth]/route.ts`: NextAuth route (GitHub provider) handling GET/POST.
+- `view/components/AuthProvider.tsx`: Client wrapper that exposes `SessionProvider` to the app.
+- `view/components/AuthButton.tsx`: Client component that shows "Sign in with GitHub" or the current user and sign-out button.
+- `view/components/AuthenticatedArea.tsx`: Client component that shows the sign-in CTA when unauthenticated and a placeholder "inside" UI with a "Go to Dashboard" button when authenticated.
+- `view/app/dashboard/page.tsx`: Protected, client-side dashboard page that redirects unauthenticated users back to `/` and includes a Sign out button.
+
+Files Modified
+- `view/app/layout.tsx`: wrapped application with `AuthProvider` so NextAuth session is available across the app.
+- `view/app/page.tsx`: removed the email/password form and static login buttons; now renders `AuthenticatedArea`.
+
+Environment / Secrets
+- File: `view/.env.local` should include the following entries for local development:
+  - `NEXTAUTH_URL=http://localhost:3000`
+  - `NEXTAUTH_SECRET=<secure-random-hex>` (generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)
+  - `GITHUB_ID=<your-github-oauth-client-id>`
+  - `GITHUB_SECRET=<your-github-oauth-client-secret>`
+
+GitHub OAuth setup notes
+- In your GitHub OAuth App (Settings → Developer settings → OAuth Apps: https://github.com/settings/applications/new) set the 
+  Authorization callback URL exactly to:
+    `http://localhost:3000/api/auth/callback/github`
+
+How to run locally
+1. Install dependencies (if not installed):
+   ```powershell
+   cd view
+   npm install
+   ```
+2. Ensure `view/.env.local` is populated (see Environment / Secrets above). Restart dev server after edits.
+3. Start the Next.js view node:
+   ```powershell
+   cd view
+   npm run dev
+   ```
+4. Open http://localhost:3000 and click "Sign in with GitHub". After a successful OAuth flow you will be redirected back and see the protected UI. Click "Go to Dashboard" to visit `http://localhost:3000/dashboard`.
+
+Testing / Behavior
+- If you visit `/dashboard` while unauthenticated, the client-side code will redirect you back to `/`.
+- Signing out from the dashboard uses NextAuth's `signOut({ callbackUrl: '/' })` which returns you to the home page.
+
+Notes & Next Steps
+- Next features to implement:
+  1. Connect the session to the API node (use shared `NEXTAUTH_SECRET` or database-backed sessions / JWT) so API requests can be authenticated.
+  2. Implement enrollment features (courses list, enroll, grades) behind authenticated API routes.
+

@@ -1,0 +1,49 @@
+// protos/course.proto
+syntax = "proto3";
+
+package course;
+
+service CourseService {
+  // Lists all available courses
+  rpc ListCourses(ListCoursesRequest) returns (ListCoursesResponse);
+
+  // Gets all students enrolled in a specific course
+  // THIS IS THE NEW RPC THAT WAS MISSING
+  rpc GetEnrolledStudents(GetEnrolledStudentsRequest) returns (GetEnrolledStudentsResponse);
+}
+
+// --- Messages for ListCourses ---
+
+message ListCoursesRequest {}
+
+message Course {
+  string id = 1;
+  string course_code = 2;
+  string course_name = 3;
+  string faculty_id = 4;
+}
+
+message ListCoursesResponse {
+  repeated Course courses = 1;
+}
+
+// --- Messages for GetEnrolledStudents ---
+
+// The request message containing the course's ID
+message GetEnrolledStudentsRequest {
+  string courseId = 1; // camelCase to match your JS code
+}
+
+// A single enrolled student's details
+message EnrolledStudent {
+  string enrollmentId = 1;
+  string studentId = 2;
+  string name = 3;
+  string studentNumber = 4;
+  optional string grade = 5; // Use 'optional' for fields that can be null
+}
+
+// The response message containing the list of students
+message GetEnrolledStudentsResponse {
+  repeated EnrolledStudent students = 1;
+}

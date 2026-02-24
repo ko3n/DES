@@ -1,0 +1,297 @@
+==================================================
+gRPC IMPLEMENTATION NOTES FOR THE ENROLLMENT SYSTEM
+==================================================
+
+---------------------------------------------
+0. What is gRPC?
+---------------------------------------------
+
+gRPC is a way for BACKEND SERVICES to talk to each other
+over the network, using a strict "contract" (a .proto file).
+
+- The FRONTEND (browser / Next.js) still uses normal REST (HTTP + JSON).
+- The BACKENDS talk using gRPC (binary protocol based on HTTP/2).
+
+In this project, we have:
+
+- A REST API NODE (Express, already existing).
+- A gRPC NODE (CourseService) that only handles course reads.
+
+The REST API calls the gRPC service internally.
+The frontend continues to call only REST.
+
+This matches the requirement:
+"View Node (Next.js) calls REST only; API calls gRPC."
+
+
+---------------------------------------------
+1. New .proto file: the contract for CourseService
+---------------------------------------------
+
+Location:
+  api/protos/course.proto
+
+Purpose:
+- Defines WHAT the CourseService gRPC server offers:
+  - 1 RPC method: GetCourses
+  - Data structures (Course, GetCoursesRequest, GetCoursesResponse)
+
+Content (simplified):
+- service CourseService {
+    rpc GetCourses(GetCoursesRequest) returns (GetCoursesResponse);
+  }
+
+- message Course {
+    string id;
+    string code;
+    string title;
+    string faculty_id;
+  }
+
+Think of this file as a "shared interface" or "contract"
+between:
+- The gRPC SERVER (implements the logic)
+- The gRPC CLIENT (calls the server)
+
+
+---------------------------------------------
+2. New gRPC CourseService SERVER node
+---------------------------------------------
+
+Location:
+  api/src/grpc/course-server.ts
+
+What it does:
+- Starts a gRPC server on port 50051 (by default).
+- Implements the GetCourses RPC method:
+  - Reads courses from Supabase.
+  - Maps them to the Course message format (id, code, title, faculty_id).
+  - Returns them to whoever called the RPC.
+
+Key points:
+- Uses @grpc/grpc-js and @grpc/proto-loader to load the .proto file.
+- Uses Supabase SERVICE ROLE KEY.
+- If you run it as a separate process, this becomes its own NODE
+  in your distributed system (can be on another VM/machine).
+
+How to run JUST the gRPC CourseService:
+(from the "api" folder)
+
+  1) Install dependencies (once):
+     npm install
+
+  2) Start the CourseService gRPC server:
+     npm run grpc:courses
+
+     This will:
+     - Load api/src/grpc/course-server.ts
+     - Bind on 0.0.0.0:50051 by default
+     - Log: "[gRPC] CourseService running on 0.0.0.0:50051 ..."
+
+You can host this process on a different machine or VM.
+
+
+---------------------------------------------
+3. Changes to the REST API node (Express)
+---------------------------------------------
+
+File changed:
+  api/src/index.ts
+
+Originally:
+- /api/courses route was talking directly to Supabase.
+
+Now:
+- /api/courses does NOT talk to Supabase directly.
+- Instead, it creates a gRPC CLIENT and calls CourseService.GetCourses().
+
+Step-by-step:
+
+1) We added imports for gRPC in index.ts:
+   - grpc from '@grpc/grpc-js'
+   - protoLoader from '@grpc/proto-loader'
+   - path + fileURLToPath to locate the proto file.
+
+2) We defined where the gRPC server is:
+   - const COURSE_GRPC_ADDR = process.env.COURSE_GRPC_ADDR || 'localhost:50051';
+
+   This allows you to:
+   - Run gRPC server on another machine and override COURSE_GRPC_ADDR.
+
+3) We loaded the .proto file and created a gRPC client:
+   - Load api/protos/course.proto via protoLoader and grpc.loadPackageDefinition.
+   - const courseClient = new coursePackage.CourseService(
+       COURSE_GRPC_ADDR,
+       grpc.credentials.createInsecure()
+     );
+
+4) We changed /api/courses:
+   - Instead of querying Supabase, it now does:
+     courseClient.GetCourses({}, (err, response) => { ... });
+
+   - If error:
+       returns 500 "Failed to load courses".
+   - If success:
+       maps response.courses into the same shape as before, so the frontend
+       does not have to change:
+
+       {
+         id,
+         code,
+         title,
+         slots: 'Open',          // still hard-coded
+         faculty_id
+       }
+
+IMPORTANT:
+- From the FRONTEND point of view, nothing changed.
+- It still calls:
+    GET http://<api-node-host>:4000/api/courses
+- But now, the API node calls the gRPC CourseService underneath.
+
+
+---------------------------------------------
+4. New dependencies and NPM script
+---------------------------------------------
+
+File changed:
+  api/package.json
+
+New dependencies:
+  "@grpc/grpc-js"
+  "@grpc/proto-loader"
+
+New script:
+  "grpc:courses": "node --loader ts-node/esm src/grpc/course-server.ts"
+
+Meaning:
+- From the "api" directory, you can run:
+    npm run grpc:courses
+- This starts ONLY the gRPC CourseService node.
+
+
+---------------------------------------------
+5. How to run EVERYTHING together (development)
+---------------------------------------------
+
+Assuming you are in:
+  C:\Users\cloma\OneDrive\Documents\STDISCM-PS4
+
+Step 1: Start the gRPC node (CourseService)
+-------------------------------------------
+
+  cd api
+  npm install        
+  npm run grpc:courses
+
+  - This runs api/src/grpc/course-server.ts
+  - It should print something like:
+      [gRPC] CourseService running on 0.0.0.0:50051 (bound: 50051)
+
+  You can host this on another VM/machine if desired.
+
+Step 2: Start the REST API node (existing code)
+-----------------------------------------------
+
+  # in ANOTHER terminal
+  cd api
+  npm run dev
+    OR
+  npm run build && npm start
+
+  - This runs api/src/index.ts (dev) or dist/index.js (prod).
+  - It will log the API server URL as before.
+  - It will also log the Course gRPC client target:
+      "Course gRPC client target: localhost:50051"
+
+  If your CourseService is on ANOTHER machine or port:
+  - Set environment variable before running:
+
+    On Windows PowerShell:
+      $env:COURSE_GRPC_ADDR = "course-node-ip-or-host:50051"
+      npm run dev
+
+Step 3: Start the VIEW node (Next.js, unchanged)
+------------------------------------------------
+
+  cd view
+  npm install          (if not done yet)
+  npm run dev
+
+  - Frontend will still call:
+      fetch("http://api-node-ip:4000/api/courses")
+  - No gRPC in the browser. This is correct and required.
+
+
+---------------------------------------------
+6. Fault tolerance / "node down" behavior
+---------------------------------------------
+
+Because we now separated CourseService into its own node:
+
+- If the gRPC CourseService NODE is DOWN:
+  - /api/courses REST endpoint will fail with 500.
+  - But other endpoints on the API node still work:
+    - /api/enroll
+    - /api/grades
+    - /api/enrollments
+    - /api/auth/me
+  - This matches the requirement:
+      "When a node is down, only features supported by that node stop working."
+
+- If the API NODE is DOWN:
+  - Frontend cannot call REST.
+  - CourseService might still be up, but it is not directly exposed
+    to the browser (by design).
+
+- If the VIEW NODE is DOWN:
+  - Users cannot access the web interface.
+  - API and gRPC nodes can still be healthy.
+
+
+---------------------------------------------
+7. How to extend to other services 
+---------------------------------------------
+
+Right now, only "courses" is using gRPC.
+To extend this pattern to:
+  - enrollment
+  - grades
+  - auth
+
+Steps:
+
+1) Create more .proto files:
+   - api/protos/enrollment.proto
+   - api/protos/grades.proto
+   - api/protos/auth.proto
+
+2) Implement new gRPC servers:
+   - api/src/grpc/enrollment-server.ts
+   - api/src/grpc/grades-server.ts
+   - api/src/grpc/auth-server.ts
+
+3) In the REST API node:
+   - Create gRPC CLIENTS for each of those services.
+   - Make the REST routes call those gRPC RPCs instead of
+     doing the logic directly.
+
+This will give you multiple BACKEND NODES,
+each responsible for a specific concern,
+all talking via gRPC.
+
+
+---------------------------------------------
+8. Summary (short)
+---------------------------------------------
+
+- Added course.proto describing CourseService and its messages.
+- Created a dedicated gRPC CourseService server node that reads
+  from Supabase and exposes GetCourses().
+- Modified the REST /api/courses route to call the gRPC server
+  instead of Supabase directly.
+- Added gRPC-related NPM dependencies and a script to run the
+  CourseService node.
+- Kept the frontend exactly the same (REST-only), satisfying
+  the project requirement.
+
